@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roblox Executor MCP v3</title>
+  <link rel="stylesheet" href="/dashboard.css" />
+  <script src="/luau-highlight.js" defer></script>
+  <script src="/client-setup.js" defer></script>
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <img src="/luau.svg" alt="Luau" class="brand-logo" />
+      <div>
+        <div class="brand-title">Roblox Executor MCP <span class="badge badge-accent">v3.0</span></div>
+        <div class="brand-sub" id="serverMeta">Connecting...</div>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <label class="client-picker-label" for="activeClientSelect">Target Client</label>
+      <select id="activeClientSelect" class="select-input">
+        <option value="">No Roblox clients connected</option>
+      </select>
+      <button id="screenshotBtn" class="btn btn-secondary" title="Capture Roblox Window Screenshot (macOS & Windows)">
+        Screenshot Window
+      </button>
+      <button id="setupModalBtn" class="btn btn-primary">+ Connect / Setup</button>
+    </div>
+
+    <div class="topbar-right">
+      <span id="wsStatusPill" class="pill pill-warn">Stream: Connecting</span>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <nav class="nav-list">
+        <button class="nav-item active" data-tab="workbench">Workbench</button>
+        <button class="nav-item" data-tab="streams">Live Streams <span id="streamCounter" class="nav-count">0</span></button>
+        <button class="nav-item" data-tab="scripts">Scripts</button>
+        <button class="nav-item" data-tab="clients">Clients &amp; Windows</button>
+        <button class="nav-item" data-tab="system">System &amp; Health</button>
+      </nav>
+      <div class="sidebar-caps" id="activeClientCaps">
+        <div class="caps-title">Executor Capabilities</div>
+        <div class="caps-empty">Select a connected client</div>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <!-- Workbench -->
+      <section id="tab-workbench" class="tab-view active">
+        <div class="panel-header">
+          <h2>Interactive Luau Workbench</h2>
+          <div class="toolbar">
+            <select id="templateSelect" class="select-input select-sm">
+              <option value="">Quick Templates...</option>
+              <option value="print('Hello from MCP v3!', game.PlaceId, game:GetService('Players').LocalPlayer)">Print Place &amp; Player</option>
+              <option value="return { PlaceId = game.PlaceId, Players = #game:GetService('Players'):GetPlayers(), MemoryMB = math.floor(game:GetService('Stats'):GetTotalMemoryUsageMb()) }">Probe Place &amp; Memory</option>
+              <option value="local rs = game:GetService('ReplicatedStorage')\nlocal out = {}\nfor _, d in rs:GetDescendants() do if d:IsA('RemoteEvent') or d:IsA('RemoteFunction') then table.insert(out, d:GetFullName()) end end\nreturn out">List ReplicatedStorage Remotes</option>
+            </select>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="waitCompletionToggle" checked />
+              <span>Wait &amp; Capture Output</span>
+            </label>
+            <select id="identitySelect" class="select-input select-sm" title="Thread Context">
+              <option value="8">Identity 8</option>
+              <option value="7">Identity 7</option>
+              <option value="3">Identity 3</option>
+              <option value="2">Identity 2</option>
+            </select>
+            <button id="runLuauBtn" class="btn btn-primary">Run (Cmd/Ctrl+Enter)</button>
+          </div>
+        </div>
+        <div class="workbench-grid">
+          <div class="card editor-card">
+            <textarea id="luauEditor" class="code-editor" spellcheck="false" placeholder="-- Write Luau code to run in the active Roblox client...&#10;print('MCP v3 ready!')&#10;return game.PlaceId"></textarea>
+          </div>
+          <div class="card output-card">
+            <div class="card-header">
+              <span>Execution Output</span>
+              <div class="toolbar">
+                <button id="clearOutputBtn" class="btn btn-ghost btn-xs">Clear</button>
+                <button id="copyOutputBtn" class="btn btn-ghost btn-xs">Copy</button>
+              </div>
+            </div>
+            <pre id="workbenchOutput" class="output-pre">Ready. Press Run to execute Luau on the target Roblox client.</pre>
+          </div>
+        </div>
+        <div class="card history-card">
+          <div class="card-header">
+            <span>Recent Snippets</span>
+          </div>
+          <div id="snippetHistory" class="history-list"></div>
+        </div>
+      </section>
+
+      <!-- Live Streams -->
+      <section id="tab-streams" class="tab-view">
+        <div class="panel-header">
+          <h2>Real-Time Console &amp; RemoteSpy</h2>
+          <div class="toolbar">
+            <input id="streamFilterInput" class="text-input" type="search" placeholder="Filter logs or remote names..." />
+            <select id="streamTypeFilter" class="select-input select-sm">
+              <option value="all">All Events</option>
+              <option value="console">Console Only</option>
+              <option value="remote-spy">RemoteSpy Only</option>
+              <option value="server">Server Logs</option>
+            </select>
+            <button id="pauseStreamBtn" class="btn btn-secondary btn-sm">Pause</button>
+            <button id="clearStreamBtn" class="btn btn-ghost btn-sm">Clear</button>
+          </div>
+        </div>
+        <div class="stream-container card">
+          <div id="liveStreamFeed" class="stream-feed">
+            <div class="empty-state">Waiting for real-time WebSocket events...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scripts -->
+      <section id="tab-scripts" class="tab-view">
+        <div class="panel-header">
+          <h2>Script Explorer &amp; Instant Grep</h2>
+          <div class="toolbar">
+            <input id="scriptFilterInput" class="text-input" type="search" placeholder="Filter paths or grep source..." />
+            <button id="grepScriptsBtn" class="btn btn-secondary btn-sm">Grep Sources</button>
+            <button id="startMappingBtn" class="btn btn-primary btn-sm">Index All Scripts</button>
+          </div>
+        </div>
+        <div class="scripts-layout">
+          <div class="card scripts-list-card">
+            <div class="card-header">
+              <span id="scriptsSummary">0 scripts cached</span>
+            </div>
+            <div id="scriptsList" class="scripts-list">
+              <div class="empty-state">Select a client or click Index All Scripts.</div>
+            </div>
+          </div>
+          <div class="card script-viewer-card">
+            <div class="card-header">
+              <span id="scriptViewerTitle" class="mono-truncate">No script selected</span>
+              <button id="copyScriptBtn" class="btn btn-ghost btn-xs">Copy Source</button>
+            </div>
+            <pre id="scriptViewerCode" class="code-viewer"><code>Select a script on the left to inspect its decompiled Luau source.</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Clients & Windows -->
+      <section id="tab-clients" class="tab-view">
+        <div class="panel-header">
+          <h2>Connected Roblox Clients &amp; OS Windows</h2>
+          <div class="toolbar">
+            <button id="refreshClientsBtn" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header"><span>Active Bridge Clients</span></div>
+            <div id="clientsCards" class="cards-stack"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span>Detected OS Windows (macOS &amp; Windows)</span>
+              <button id="refreshWindowsBtn" class="btn btn-ghost btn-xs">Scan</button>
+            </div>
+            <div id="osWindowsList" class="cards-stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- System & Health -->
+      <section id="tab-system" class="tab-view">
+        <div class="panel-header">
+          <h2>System Diagnostics, Autoexec &amp; Providers</h2>
+          <div class="toolbar">
+            <button id="refreshDoctorBtn" class="btn btn-secondary btn-sm">Run Doctor</button>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header"><span>Platform &amp; Server Health (--doctor)</span></div>
+            <div id="doctorChecks" class="cards-stack"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span>Executor Autoexec Manager</span>
+              <div class="toolbar">
+                <button id="installAutoexecBtn" class="btn btn-primary btn-xs">Install All</button>
+                <button id="removeAutoexecBtn" class="btn btn-ghost btn-xs">Remove</button>
+              </div>
+            </div>
+            <div id="autoexecList" class="cards-stack"></div>
+            <div class="custom-autoexec-form">
+              <input id="customExecName" class="text-input" placeholder="Executor Name (e.g. CustomExec)" />
+              <input id="customExecFolder" class="text-input" placeholder="Autoexec Folder Path" />
+              <button id="addCustomExecBtn" class="btn btn-secondary btn-sm">Add Folder</button>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="margin-top: 14px;">
+          <div class="card-header"><span>Decompiler &amp; Semantic Search</span></div>
+          <div id="decompilerSummary" class="health-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Connect / Setup Modal (preserves required client-setup integration hooks) -->
+  <div id="setupModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Connect Client or AI Harness</h3>
+        <button id="closeSetupModal" class="btn btn-ghost btn-xs">Close</button>
+      </div>
+      <div class="setup-tabs">
+        <button class="btn btn-sm btn-secondary setup-kind-btn active" data-add-client-kind="roblox">Roblox Loader</button>
+        <button class="btn btn-sm btn-secondary setup-kind-btn" data-add-client-kind="harness">AI Harnesses</button>
+        <button class="btn btn-sm btn-secondary setup-kind-btn" data-add-client-kind="mcp">MCP Config JSON</button>
+      </div>
+      <div id="setupPanelBody" class="setup-body"></div>
+    </div>
+  </div>
+
+  <!-- Screenshot Preview Modal -->
+  <div id="screenshotModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3 id="screenshotModalTitle">Roblox Window Screenshot</h3>
+        <button id="closeScreenshotModal" class="btn btn-ghost btn-xs">Close</button>
+      </div>
+      <div id="screenshotModalBody" class="screenshot-body">
+        <div class="empty-state">Capturing window...</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,54 @@
+{
+  "name": "roblox-mcp-server",
+  "version": "3.0.0",
+  "description": "Cross-platform (macOS & Windows) MCP server for inspecting, executing Luau in, and interacting with Roblox Game Clients",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "roblox-mcp": "dist/index.js",
+    "roblox-mcp-cli": "dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "connector.luau",
+    "README.md"
+  ],
+  "scripts": {
+    "build:connector": "node scripts/build-connector.mjs",
+    "build": "node scripts/clean-dist.mjs && tsc && node scripts/copy-assets.mjs",
+    "build:all": "npm run build:connector && npm run build",
+    "test": "npm run build:all && node --test tests/*.test.mjs",
+    "doctor": "node dist/cli/index.js --doctor",
+    "dev": "node scripts/dev-server.mjs",
+    "dev:dist": "npm run build && node scripts/dev-server.mjs --dist",
+    "install:tailscale": "node scripts/install-tailscale.mjs",
+    "install:harness": "node scripts/install-harnesses.mjs",
+    "install:harnesses": "node scripts/install-harnesses.mjs",
+    "getscript": "node scripts/install-harnesses.mjs --get-script",
+    "start": "node dist/index.js",
+    "update": "node scripts/install-harnesses.mjs --update",
+    "prepare": "npm run build"
+  },
+  "keywords": [
+    "roblox",
+    "mcp",
+    "luau",
+    "macos",
+    "windows"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.1",
+    "ws": "^8.18.3",
+    "zod": "^4.3.4"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.3",
+    "@types/ws": "^8.18.1",
+    "typescript": "^5.9.3"
+  }
+}
