@@ -50,7 +50,29 @@ An MCP server and localhost workbench that connects AI agents and developers to 
 
 ## Quick Start
 
-### 1. Install and build
+### Option A: One-line install (`curl` / PowerShell)
+
+**macOS / Linux (`curl`):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/roulettegun/roblox-executor-mcp/main/install.sh | bash
+```
+
+Optional flags (`--autoexec`, `--harnesses`, `--start`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/roulettegun/roblox-executor-mcp/main/install.sh | bash -s -- --autoexec --harnesses cursor,antigravity
+```
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/roulettegun/roblox-executor-mcp/main/install.ps1 | iex
+```
+
+**Prebuilt Release Archives:** Download `roblox-executor-mcp-v3.0.0.tar.gz`, `roblox-executor-mcp-v3.0.0.zip`, or `connector.luau` directly from [Releases](https://github.com/roulettegun/roblox-executor-mcp/releases).
+
+### Option B: Manual clone & build
 
 ```bash
 git clone https://github.com/roulettegun/roblox-executor-mcp.git

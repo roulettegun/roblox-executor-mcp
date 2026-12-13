@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & publish release assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Install, test, and build
+        run: |
+          npm install --no-audit --no-fund
+          npx tsc --noEmit
+          npm test
+
+      - name: Package release archives
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p release-stage/roblox-executor-mcp
+          cp -R dist scripts connector.luau package.json README.md LICENSE install.sh install.ps1 release-stage/roblox-executor-mcp/
+          mkdir -p release-out
+          tar -czf "release-out/roblox-executor-mcp-${TAG}.tar.gz" -C release-stage roblox-executor-mcp
+          (cd release-stage && zip -rq "../release-out/roblox-executor-mcp-${TAG}.zip" roblox-executor-mcp)
+          cp connector.luau install.sh install.ps1 release-out/
+          (cd release-out && sha256sum * > SHA256SUMS.txt)
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-out/*
+          generate_release_notes: true
